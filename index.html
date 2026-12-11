@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Merge 2048</title>
+<meta name="claude:search" content="A 2048-style sliding number puzzle game. Swipe or use arrow keys to slide tiles and merge matching numbers to reach 2048. Shows score and best score on a colorful 6x6 board, built for phones.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#faf8ef;--fg:#2b2b2b;--board:#bbada0;--cell:#cdc1b4;--btn:#8f7a66;--btnfg:#fff;--card:#eee4da;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#1c1b1a;--fg:#f1ede6;--board:#3a3633;--cell:#4a4540;--btn:#c0875a;--btnfg:#1c1b1a;--card:#2b2826}}
+:root[data-theme="dark"]{--bg:#1c1b1a;--fg:#f1ede6;--board:#3a3633;--cell:#4a4540;--btn:#c0875a;--btnfg:#1c1b1a;--card:#2b2826}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;justify-content:center;min-height:100vh;user-select:none;-webkit-user-select:none}
+.wrap{width:100%;max-width:460px;padding:16px}
+header{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px}
+h1{margin:0;font-size:34px}
+.scores{display:flex;gap:8px}
+.sc{background:var(--card);border-radius:8px;padding:6px 12px;text-align:center;min-width:64px}
+.sc small{display:block;font-size:11px;opacity:.7;text-transform:uppercase}
+.sc b{font-size:18px}
+.bar{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+.bar p{margin:0;font-size:14px;opacity:.8}
+button{background:var(--btn);color:var(--btnfg);border:0;border-radius:8px;padding:10px 16px;font-size:15px;font-weight:700}
+#board{position:relative;background:var(--board);border-radius:12px;padding:8px;aspect-ratio:1;touch-action:none;display:grid;grid-template-columns:repeat(6,1fr);gap:6px}
+.cell{background:var(--cell);border-radius:5px;display:flex;align-items:center;justify-content:center;font-weight:800;color:#fff;font-size:clamp(12px,5vw,28px);transition:background .1s}
+.cell.n{animation:pop .15s}
+@keyframes pop{from{transform:scale(.7)}to{transform:scale(1)}}
+#msg{position:absolute;inset:0;border-radius:12px;background:rgba(0,0,0,.6);color:#fff;display:none;flex-direction:column;align-items:center;justify-content:center;gap:12px;font-size:28px;font-weight:800}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header><h1>2048</h1><div class="scores"><div class="sc"><small>Score</small><b id="s">0</b></div><div class="sc"><small>Best</small><b id="b">0</b></div></div></header>
+<div class="bar"><p>Swipe to merge tiles. Reach 2048!</p><button id="nb">New</button></div>
+<div id="board"></div>
+</div>
+<script>
+const N=6;let g,score=0,best=0,over=false;
+try{best=+localStorage.getItem("m2048best")||0}catch(e){}
+const board=document.getElementById("board");
+const msg=document.createElement("div");msg.id="msg";
+function newGame(){g=Array.from({length:N},()=>Array(N).fill(0));score=0;over=false;for(let i=0;i<3;i++)add();draw()}
+function add(){const e=[];g.forEach((r,i)=>r.forEach((v,j)=>{if(!v)e.push([i,j])}));if(!e.length)return;const[i,j]=e[Math.floor(Math.random()*e.length)];g[i][j]=Math.random()<.9?2:4;last=i*N+j}
+let last=-1;
+function color(v){return v?`hsl(${(Math.log2(v)*38+15)%360} 62% 48%)`:""}
+function draw(){
+board.innerHTML="";
+g.flat().forEach((v,k)=>{const c=document.createElement("div");c.className="cell"+(k===last?" n":"");c.textContent=v||"";if(v)c.style.background=color(v);board.appendChild(c)});
+board.appendChild(msg);
+document.getElementById("s").textContent=score;
+if(score>best){best=score;try{localStorage.setItem("m2048best",best)}catch(e){}}
+document.getElementById("b").textContent=best;
+if(over){msg.style.display="flex";msg.innerHTML="Game over<button id='again'>Try again</button>";document.getElementById("again").onclick=newGame}else msg.style.display="none";
+}
+function line(a){let r=a.filter(x=>x);for(let i=0;i<r.length-1;i++)if(r[i]===r[i+1]){r[i]*=2;score+=r[i];r.splice(i+1,1)}while(r.length<N)r.push(0);return r}
+function rot(m){return m[0].map((_,i)=>m.map(r=>r[i]).reverse())}
+function move(d){
+if(over)return;
+let m=g.map(r=>r.slice());
+for(let k=0;k<d;k++)m=rot(m);
+m=m.map(line);
+for(let k=0;k<(4-d)%4;k++)m=rot(m);
+if(JSON.stringify(m)===JSON.stringify(g))return;
+g=m;add();
+if(!can())over=true;
+draw();
+}
+function can(){for(let i=0;i<N;i++)for(let j=0;j<N;j++){if(!g[i][j])return true;if(j<N-1&&g[i][j]===g[i][j+1])return true;if(i<N-1&&g[i][j]===g[i+1][j])return true}return false}
+// d: 0 left, 3 up, 2 right, 1 down
+let sx,sy;
+board.addEventListener("touchstart",e=>{sx=e.touches[0].clientX;sy=e.touches[0].clientY},{passive:true});
+board.addEventListener("touchend",e=>{const t=e.changedTouches[0],dx=t.clientX-sx,dy=t.clientY-sy;if(Math.max(Math.abs(dx),Math.abs(dy))<25)return;
+if(Math.abs(dx)>Math.abs(dy))move(dx<0?0:2);else move(dy<0?3:1)},{passive:true});
+document.addEventListener("keydown",e=>{const k={ArrowLeft:0,ArrowUp:3,ArrowRight:2,ArrowDown:1}[e.key];if(k!==undefined){e.preventDefault();move(k)}});
+document.getElementById("nb").onclick=newGame;
+newGame();
+</script>
+</body>
+</html>
